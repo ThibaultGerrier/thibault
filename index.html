@@ -1,0 +1,67 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>turnstile spike — customer page</title>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+  <style>
+    body { font-family: sans-serif; max-width: 900px; margin: 2rem auto; }
+    pre { background: #f4f4f4; padding: .5rem; white-space: pre-wrap; word-break: break-all; }
+    iframe { border: 1px dashed #999; width: 320px; height: 80px; }
+  </style>
+</head>
+<body>
+  <h1>Turnstile spike</h1>
+  <p>Browser: <code id="ua"></code></p>
+
+  <h2>A. Turnstile in a cross-site iframe (proposed setup)</h2>
+  <iframe id="frame"></iframe>
+
+  <h2>B. Turnstile rendered directly in this page (comparison)</h2>
+  <div id="direct"></div>
+  <button onclick="renderDirect()">render directly</button>
+
+  <h2>Log</h2>
+  <p>Copy a token and run <code>node verify.mjs &lt;token&gt;</code> within 300 s.</p>
+  <pre id="log"></pre>
+
+  <!-- Optional: paste a real playground chat-widget snippet here to check it coexists with Turnstile. -->
+
+  <script>
+    const SITEKEY = '0x4AAAAAAGqnX35FzMgL4rgJ';
+    const FRAME_URL = 'https://thibaultgerrier.github.io/turnstile-frame/';
+    const FRAME_ORIGIN = new URL(FRAME_URL).origin;
+
+    document.getElementById('ua').textContent = navigator.userAgent;
+    const log = (label, data) => {
+      document.getElementById('log').textContent +=
+        `[${new Date().toISOString()}] ${label} ${JSON.stringify(data)}\n`;
+    };
+
+    const params = new URLSearchParams(location.search);
+    document.getElementById('frame').src =
+      `${FRAME_URL}?appearance=${params.get('appearance') || 'interaction-only'}&cdata=spike-frame`;
+
+    window.addEventListener('message', (e) => {
+      if (e.origin !== FRAME_ORIGIN || e.data?.source !== 'turnstile-frame') {
+        return;
+      }
+      log('A iframe', e.data);
+    });
+
+    function renderDirect() {
+      turnstile.render('#direct', {
+        sitekey: SITEKEY,
+        action: 'chat_start',
+        cData: 'spike-direct',
+        callback: (token) => log('B direct', { event: 'success', token }),
+        'error-callback': (code) => {
+          log('B direct', { event: 'error', code });
+          return true;
+        },
+        'before-interactive-callback': () => log('B direct', { event: 'interaction-required' }),
+      });
+    }
+  </script>
+</body>
+</html>
